@@ -1,0 +1,46 @@
+# 直接上載 deploy.zip 就等於部署：GitHub 本身唔解壓，呢個 workflow 幫你解。
+# 一次性設定：repo → Settings → Pages → Build and deployment → Source 揀「GitHub Actions」
+name: Deploy from deploy.zip
+
+on:
+  # 唔限 paths：任何 push 都重新解壓一次 deploy.zip（冇副作用、唔會 commit 返 repo）
+  # 避開「首次加入 workflow 嗰個 commit 唔觸發」嘅 GitHub 限制
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip, validate & bump service worker
+        run: |
+          python3 deploy_from_zip.py --zip deploy.zip --out dist --repo . | tee "$RUNNER_TEMP/deploy.log"
+          echo "### 部署摘要" >> "$GITHUB_STEP_SUMMARY"
+          grep '^DEPLOY_REPORT=' "$RUNNER_TEMP/deploy.log" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
