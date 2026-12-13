@@ -80,9 +80,23 @@ python3 deploy_from_zip.py --zip deploy.zip --out dist --no-sw-bump
 
 ---
 
+## 「冇反應」排查
+
+多數係 **workflow 冇跑**，唔係部署失敗。依次檢查：
+
+1. `Actions` 頁左邊見唔見 **Deploy from deploy.zip** 呢個名？
+   - **見到 → 直接撳 `Run workflow`**（`workflow_dispatch` 已開），最快解法。
+   - **見唔到** → `.github/workflows/deploy-zip.yml` 路徑錯，或者帳號／repo 嘅 Actions 被停用。
+2. `Settings → Pages → Source` 係咪揀咗 **GitHub Actions**？如果仲係 branch，Actions 部署咗都唔會生效。
+3. 紅燈就撳入去睇邊個 step；綠燈但網站冇變 → 用無痕視窗，手機 PWA 要關掉再開一次（舊 SW 交棒）。
+
+⚠️ GitHub 已知限制：**第一次把 workflow 檔同 `deploy.zip` 放喺同一個 commit 上載，嗰個 commit 唔會觸發新 workflow**。所以第一次要手動 `Run workflow`，或者任意再 commit 一次（例如改 README）就會自動跑。
+
+---
+
 ## 注意
 
 - **唔好刪 repo 原有檔**（尤其 `sw.js`、`manifest.json`）；腳本會自動補入 `dist/`，見上面一節。
 - Pages 用 Actions 來源時，`dist/` 係 CI 臨時產物，**唔需要入庫**。
-- 路 A 觸發條件係 `paths: ['deploy.zip']`，所以改其他檔唔會觸發部署；想手動重跑用 `workflow_dispatch`（Actions 頁撳 Run workflow）。
+- 路 A 而家係**任何 push 都跑**（唔限 paths），冇副作用、唔會 commit 返 repo，所以冇無限循環；想手動重跑用 `workflow_dispatch`。
 - 唔好同時放兩個 workflow 檔案啟用，揀一個就得（另一個可以留低但改副檔名做 `.yml.bak`）。
