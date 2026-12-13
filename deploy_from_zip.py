@@ -27,6 +27,24 @@ MARK = '/* dse-vocab deploy:'
 CACHE_RE = re.compile(
     r"(?m)^(\s*(?:const|let|var)\s+(?:CACHE_NAME|CACHE_VERSION|CACHE|CACHE_PREFIX)\s*=\s*)(['\"`])([^'\"`]*)(['\"`])"
 )
+# repo 根原有、但 deploy.zip 唔包含嘅靜態檔：自動帶入 dist，唔使刪、唔使人手搬
+STATIC_KEEP = ['sw.js', 'manifest.json', 'manifest.webmanifest', '.nojekyll',
+               'robots.txt', 'favicon.ico', 'apple-touch-icon.png',
+               'icon-192.png', 'icon-512.png', 'icon.png', 'logo.png']
+
+
+def copy_static(out, repo):
+    """由 repo 根補回 PWA／圖示檔；zip 已有嘅同名檔優先，唔覆蓋。"""
+    got = []
+    if not repo or os.path.abspath(out) == os.path.abspath(repo):
+        return got
+    for name in STATIC_KEEP:
+        src = os.path.join(repo, name)
+        dst = os.path.join(out, name)
+        if os.path.isfile(src) and not os.path.isfile(dst):
+            shutil.copyfile(src, dst)
+            got.append(name)
+    return got
 
 
 def log(msg):
@@ -147,16 +165,19 @@ def main():
              and os.path.abspath(a.out) != os.path.abspath(a.repo)
              and not os.path.isdir(os.path.join(a.out, '.git')))
     files = extract(a.zip, a.out, clean=clean)
+    kept = copy_static(a.out, a.repo)
     version = read_version(a.out)
     missing = validate(a.out, files)
     sw = {'bumped': False, 'why': '--no-sw-bump'} if a.no_sw_bump else bump_sw(a.out, a.repo, version)
 
     report = {'version': version, 'out': a.out, 'files': len(files),
-              'missingOptional': missing, 'sw': sw}
+              'staticKept': kept, 'missingOptional': missing, 'sw': sw}
     if a.commit:
         report['git'] = git_commit(a.repo, version)
 
     log('版本 ' + version + ' · ' + str(len(files)) + ' 個檔 → ' + a.out)
+    if kept:
+        log('由 repo 保留原有靜態檔：' + ', '.join(kept))
     if missing:
         log('⚠️ 缺可選檔：' + ', '.join(missing))
     log('sw.js: ' + sw['why'])

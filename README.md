@@ -32,11 +32,31 @@ deploy.zip
 
 ---
 
+## 原有檔案要唔要刪？**唔使，唔好刪**
+
+`deploy.zip` 得 3 個檔，但 repo 原有嘅 `sw.js`、`manifest.json`、圖示、`robots.txt` **全部要留低**：
+腳本會自動由 repo 根補入 `dist/`，唔使解壓、唔使人手搬、唔使刪任何嘢。
+
+| 原有檔 | 點處理 |
+|---|---|
+| `sw.js` | 複製入 `dist` + 自動 bump `CACHE_NAME` 同加 deploy 標記 |
+| `manifest.json` / 圖示 / `favicon.ico` / `robots.txt` / `.nojekyll` | 原樣補入 `dist`（zip 有同名檔就唔覆蓋） |
+| 舊 `index.html`、兩個 `.js` | 保留喺 repo，但 **Pages 內容完全由 `dist/` 決定**，唔會用到舊檔 |
+| `deploy.zip` 本身 | 留喺 repo 做部署來源 |
+| 其他雜檔／舊版本備份 | 留低無害，唔影響部署 |
+
+⚠️ **刪咗 `sw.js` 反而會出事**：冇得自動 bump，舊 PWA 用戶會繼續食快取嘅舊版，以為冇部署到。
+
+`DEPLOY_REPORT` 入面嘅 `staticKept` 會列出今次補入咗邊幾個原有檔，方便核對。
+
+---
+
 ## `deploy_from_zip.py` 做啲乜
 
 | 步驟 | 說明 |
 |---|---|
 | 安全解壓 | 拒絕 `../`、絕對路徑、Windows 盤符（zip slip）；只放行白名單副檔名 |
+| 補回原有靜態檔 | `copy_static()` 由 repo 根帶入 PWA／圖示檔，**唔覆蓋 zip 已有檔** |
 | 校驗 | 冇 `index.html` 就直接失敗，唔會部署一個打唔開嘅網站；缺兩個 `.js` 只警告 |
 | 讀版本 | 由 `index.html` 抽 `APP_VERSION`（而家 `V15.2.0`） |
 | bump 快取 | 若 repo／zip 有 `sw.js`：改 `CACHE_NAME`/`CACHE_VERSION` 常數 + 加 deploy 標記，令檔案 byte 改變 → 瀏覽器裝新 SW、清舊 cache。**搵唔到就跳過並報告，唔會亂生成** |
@@ -62,7 +82,7 @@ python3 deploy_from_zip.py --zip deploy.zip --out dist --no-sw-bump
 
 ## 注意
 
-- **`deploy.zip` 入面得 3 個檔**，冇 `sw.js`。腳本會去 repo 根搵現有 `sw.js` 複製入 `dist` 再 bump；若線上根本冇註冊 SW，就跳過，唔影響部署。
+- **唔好刪 repo 原有檔**（尤其 `sw.js`、`manifest.json`）；腳本會自動補入 `dist/`，見上面一節。
 - Pages 用 Actions 來源時，`dist/` 係 CI 臨時產物，**唔需要入庫**。
 - 路 A 觸發條件係 `paths: ['deploy.zip']`，所以改其他檔唔會觸發部署；想手動重跑用 `workflow_dispatch`（Actions 頁撳 Run workflow）。
 - 唔好同時放兩個 workflow 檔案啟用，揀一個就得（另一個可以留低但改副檔名做 `.yml.bak`）。
